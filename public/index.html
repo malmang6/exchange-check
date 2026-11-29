@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>교환학생 지원 판정기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: 항공권처럼 읽히는 판정 카드 — 상단 3단계 탭, 좌측 요약 / 우측 대학별 판정 리스트 */
+:root{
+  --bg:#f3f6f8; --surface:#ffffff; --surface-2:#e9eff3; --line:#d3dde4;
+  --fg:#14232e; --muted:#5a6b78; --accent:#0d5c7a; --accent-ink:#ffffff; --accent-soft:#d9ecf3;
+  --ok:#1d7a4c; --ok-soft:#dcf1e5; --cond:#9a6200; --cond-soft:#fbeccc; --no:#b3322b; --no-soft:#f8dedb;
+  --font:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e171d; --surface:#152229; --surface-2:#1c2c35; --line:#2a3c47;
+  --fg:#e3ecf1; --muted:#93a6b3; --accent:#5fb6d6; --accent-ink:#06202b; --accent-soft:#173a49;
+  --ok:#5fcf93; --ok-soft:#163a28; --cond:#f0b85a; --cond-soft:#3d2e12; --no:#f08a82; --no-soft:#432020; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e171d; --surface:#152229; --surface-2:#1c2c35; --line:#2a3c47;
+  --fg:#e3ecf1; --muted:#93a6b3; --accent:#5fb6d6; --accent-ink:#06202b; --accent-soft:#173a49;
+  --ok:#5fcf93; --ok-soft:#163a28; --cond:#f0b85a; --cond-soft:#3d2e12; --no:#f08a82; --no-soft:#432020; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{color-scheme:light}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+.wrap{max-width:1120px;margin:0 auto}
+h1,h2,h3{text-wrap:balance;line-height:1.3;margin:0}
+h1{font-size:1.5rem;font-weight:700;letter-spacing:-.01em}
+h2{font-size:1.2rem;font-weight:700}
+h3{font-size:1rem;font-weight:600}
+p{margin:0}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.label{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;padding-block:28px 18px}
+.brand{display:flex;flex-direction:column;gap:4px}
+.brand .tag{font-family:var(--mono);font-size:.75rem;color:var(--accent);letter-spacing:.06em}
+.dday{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px}
+.dday b{font-family:var(--mono);font-size:1.5rem;color:var(--accent);line-height:1}
+.dday small{display:block;color:var(--muted);font-size:.78rem;line-height:1.35}
+
+nav.steps{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto;margin-bottom:20px}
+nav.steps a{text-decoration:none;color:var(--muted);padding:10px 14px;border-bottom:2px solid transparent;white-space:nowrap;font-weight:500;display:flex;gap:8px;align-items:center}
+nav.steps a .n{font-family:var(--mono);font-size:.78rem;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+nav.steps a[aria-current="page"]{color:var(--fg);border-bottom-color:var(--accent)}
+nav.steps a[aria-current="page"] .n{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+
+.notice{display:flex;gap:10px;align-items:flex-start;background:var(--accent-soft);border-radius:var(--r);padding:10px 14px;font-size:.88rem;margin-bottom:18px}
+.notice svg{flex:none;margin-top:3px}
+.sample{font-size:.8rem;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:6px 10px}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
+
+form .sec{display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field>span{font-weight:600;font-size:.88rem}
+.field>em{font-style:normal;color:var(--muted);font-size:.8rem}
+input[type=text],input[type=number],input[type=email],input[type=date],select{
+  font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%;min-width:0}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+.row>.field{flex:1 1 140px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;width:max-content}
+.seg label{padding:8px 16px;cursor:pointer;font-size:.9rem}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--accent);color:var(--accent-ink)}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.86rem;cursor:pointer;background:var(--bg);user-select:none}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip:has(input:checked){background:var(--accent-soft);border-color:var(--accent);color:var(--fg);font-weight:600}
+.chip:has(input:focus-visible){outline:2px solid var(--accent)}
+.testrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1fr);gap:8px}
+@media (max-width:460px){.testrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.testrow .field:last-child{grid-column:1/-1}}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:.9rem}
+.check input{margin-top:5px}
+.btn{font:inherit;font-weight:600;border-radius:8px;padding:10px 18px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.sm{padding:6px 12px;font-size:.85rem}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.err{color:var(--no);font-size:.85rem}
+
+/* results */
+.res{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.res{grid-template-columns:minmax(0,1fr)}}
+.side{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
+@media (max-width:860px){.side{position:static}}
+.tally{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tally div{border-radius:8px;padding:10px;text-align:center}
+.tally b{display:block;font-family:var(--mono);font-size:1.6rem;line-height:1.1}
+.tally span{font-size:.8rem}
+.t-ok{background:var(--ok-soft);color:var(--ok)} .t-cond{background:var(--cond-soft);color:var(--cond)} .t-no{background:var(--no-soft);color:var(--no)}
+.who{display:flex;flex-direction:column;gap:2px;font-size:.88rem}
+.who dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0}
+.who dt{color:var(--muted)} .who dd{margin:0}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.list{display:flex;flex-direction:column;gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);display:grid;grid-template-columns:6px minmax(0,1fr)}
+.card .stripe{border-radius:var(--r) 0 0 var(--r)}
+.card.ok .stripe{background:var(--ok)} .card.cond .stripe{background:var(--cond)} .card.no .stripe{background:var(--no)}
+.card .body{padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card .head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:flex-start}
+.card .meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.82rem;color:var(--muted)}
+.code{font-family:var(--mono);font-size:.78rem;color:var(--muted);letter-spacing:.04em}
+.pill{font-size:.8rem;font-weight:700;border-radius:999px;padding:3px 12px;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.cond{background:var(--cond-soft);color:var(--cond)} .pill.no{background:var(--no-soft);color:var(--no)}
+.rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.88rem}
+.rules li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:6px}
+.rules .i{font-family:var(--mono);font-weight:600;text-align:center}
+.rules .pass .i{color:var(--ok)} .rules .cond .i{color:var(--cond)} .rules .fail .i{color:var(--no)}
+.alt{background:var(--surface-2);border-radius:8px;padding:10px 12px;font-size:.86rem;display:flex;flex-direction:column;gap:4px}
+.alt b{font-weight:600}
+details.raw summary{cursor:pointer;font-size:.82rem;color:var(--muted)}
+details.raw p{font-size:.84rem;margin-top:6px;padding:8px 10px;border-left:2px solid var(--line)}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+
+.mail{font-size:.84rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;white-space:pre-wrap;font-family:var(--font);margin:0;max-height:320px;overflow:auto}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:.86rem}
+.timeline li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px}
+.timeline .d{font-family:var(--mono);color:var(--muted)}
+.timeline .past{color:var(--muted);text-decoration:line-through}
+
+/* admin */
+.drop{border:2px dashed var(--line);border-radius:var(--r);padding:24px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.84rem;min-width:980px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--surface-2);font-weight:600;font-size:.78rem;white-space:nowrap}
+td input[type=text],td input[type=number],td select{padding:5px 7px;font-size:.84rem}
+td.rawc{max-width:280px;color:var(--muted)}
+tr.flag td{background:var(--cond-soft)}
+.flagtxt{color:var(--cond);font-size:.78rem;font-weight:600}
+.log{list-style:none;margin:0;padding:0;font-size:.84rem;display:flex;flex-direction:column;gap:6px}
+.log li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}
+.log .t{font-family:var(--mono);color:var(--muted)}
+.agent{font-family:var(--mono);font-size:.74rem;border-radius:4px;padding:0 6px;background:var(--accent-soft);color:var(--accent);margin-right:6px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.badge{font-size:.8rem;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.badge.on{border-color:var(--ok);color:var(--ok)}
+.badge.off{color:var(--muted)}
+.steps-ol{margin:0;padding-left:20px;font-size:.9rem;display:flex;flex-direction:column;gap:4px}
+.ai-tag{font-family:var(--mono);font-size:.72rem;color:var(--muted)}
+button[aria-busy="true"]{opacity:.6;cursor:progress}
+footer{margin-top:40px;font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}.card:hover{border-color:var(--muted)}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <span class="tag">2027-1 정규학기 해외파견 · 1차 선발</span>
+      <h1>교환학생 지원 판정기</h1>
+      <p class="muted">내 학년·학점·어학성적으로 지원 가능한 교환지를 확인하세요.</p>
+    </div>
+    <div class="dday" id="ddayBox" aria-live="polite"></div>
+  </header>
+
+  <nav class="steps" aria-label="화면">
+    <a href="#input" data-view="input"><span class="n">1</span>내 정보 입력</a>
+    <a href="#result" data-view="result"><span class="n">2</span>판정 결과</a>
+    <a href="#admin" data-view="admin"><span class="n">3</span>관리자</a>
+  </nav>
+
+  <!-- ① 입력 -->
+  <section id="v-input" hidden>
+    <div class="notice" role="note"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7v4M8 4.5v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span><b>AI 판정은 참고용입니다.</b> 최종 자격과 선발은 국제처 선발요강·운영지침과 파견대학의 결정을 따릅니다.</span></div>
+    <form id="form" class="grid2" novalidate>
+      <div class="panel sec">
+        <h2>학사 정보</h2>
+        <label class="field"><span>학과</span>
+          <input type="text" id="dept" list="deptList" placeholder="예: 경영학과" required>
+          <datalist id="deptList"></datalist>
+        </label>
+        <div class="row">
+          <label class="field"><span>이수 학기</span><em>파견 직전까지 마친 학기 수</em>
+            <input type="number" id="sem" min="0" max="12" step="1" required></label>
+          <label class="field"><span>누적 평점</span><em>4.5 만점</em>
+            <input type="number" id="gpa" min="0" max="4.5" step="0.01" required></label>
+        </div>
+        <div class="field"><span>직전학기 학사경고</span>
+          <div class="seg" role="radiogroup" aria-label="직전학기 학사경고">
+            <label><input type="radio" name="warn" id="warnNo" value="no" checked>없음</label>
+            <label><input type="radio" name="warn" id="warnYes" value="yes">있음</label>
+          </div>
+        </div>
+        <div class="field"><span>희망 국가</span><em>선택한 국가가 결과 상단에 나옵니다. 선택하지 않으면 전체를 봅니다.</em>
+          <div class="chips" id="countryChips"></div>
+        </div>
+      </div>
+
+      <div class="panel sec">
+        <h2>어학성적</h2>
+        <p class="muted" style="font-size:.85rem">2024년 11월 1일 이후 응시한 성적만 인정됩니다. 최대 3개까지 입력할 수 있습니다.</p>
+        <div id="tests" class="sec" style="gap:10px"></div>
+        <h2 style="margin-top:8px">알림</h2>
+        <label class="field"><span>메일</span><em>판정 결과를 저장하고, 동의하면 알림을 보냅니다.</em>
+          <input type="email" id="email" placeholder="학교 메일 주소" autocomplete="email" required></label>
+        <label class="check"><input type="checkbox" id="consent">
+          <span>판정 결과 메일과 지원 마감 7일 전·1일 전 리마인더 메일 수신에 동의합니다.</span></label>
+        <div class="actions" style="margin-top:6px">
+          <button class="btn" type="submit" id="submitBtn">판정하기</button>
+          <button class="btn ghost" type="button" id="resetBtn">예시 학생으로 채우기</button>
+          <span class="err" id="formErr" role="alert"></span>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <!-- ② 결과 -->
+  <section id="v-result" hidden>
+    <div class="notice" role="note"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7v4M8 4.5v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span><b>AI 판정은 참고용입니다.</b> 최종 자격과 선발은 국제처 선발요강·운영지침과 파견대학의 결정을 따릅니다.</span></div>
+    <div class="res">
+      <aside class="side">
+        <div class="panel stack" style="gap:12px">
+          <div class="label">판정 요약</div>
+          <div class="tally" id="tally"></div>
+          <div class="who" id="who"></div>
+          <a class="btn ghost sm" href="#input" style="text-align:center;text-decoration:none">정보 수정하기</a>
+        </div>
+        <div class="panel stack" style="gap:10px">
+          <div class="label">③ 메일 알림</div>
+          <ul class="timeline" id="timeline"></ul>
+          <details>
+            <summary style="cursor:pointer;font-size:.86rem">결과 메일 미리보기</summary>
+            <pre class="mail" id="mailPreview" style="margin-top:8px"></pre>
+            <button class="btn ghost sm" type="button" id="copyMail" style="margin-top:8px">메일 내용 복사</button>
+          </details>
+          <p class="muted" style="font-size:.78rem" id="mailNote"></p>
+        </div>
+      </aside>
+      <div>
+        <div class="filters">
+          <div class="seg" role="radiogroup" aria-label="결과 필터" id="statusFilter">
+            <label><input type="radio" name="sf" value="all" checked>전체</label>
+            <label><input type="radio" name="sf" value="ok">가능</label>
+            <label><input type="radio" name="sf" value="cond">조건부</label>
+            <label><input type="radio" name="sf" value="no">불가</label>
+          </div>
+          <label class="check" style="align-items:center"><input type="checkbox" id="onlyHope" style="margin:0"><span>희망 국가만</span></label>
+        </div>
+        <div class="panel stack" id="explain" style="gap:8px;margin-bottom:12px" hidden></div>
+        <div class="list" id="list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ 관리자 -->
+  <section id="v-admin" hidden>
+    <div class="stack">
+      <div class="panel actions" style="justify-content:space-between">
+        <div class="actions" id="modeBadges"></div>
+        <label class="field" id="tokenBox" style="flex:0 1 260px" hidden><span>관리자 토큰</span><input type="password" id="adminToken" autocomplete="off"></label>
+      </div>
+      <div class="grid2">
+        <div class="panel stack" style="gap:12px">
+          <h2>교환지 엑셀 올리기</h2>
+          <div class="drop" id="drop">
+            <p><b>교환지 리스트(.xlsx, .csv)</b>를 끌어 놓거나 선택하세요.</p>
+            <p class="muted" style="font-size:.82rem">필요한 열: 대학명 · 국가 · 언어 · 선발인원 · 자격기준 · 전공매칭</p>
+            <label class="btn sm" for="file" style="cursor:pointer">파일 선택</label>
+            <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+          </div>
+          <div class="actions">
+            <button class="btn ghost sm" type="button" id="loadSample">예시 원문 18건으로 시험</button>
+            <span class="muted" id="fileInfo" style="font-size:.84rem"></span>
+          </div>
+        </div>
+        <div class="panel stack" style="gap:12px">
+          <h2>선발요강 일정</h2>
+          <div class="row">
+            <label class="field"><span>온라인 지원 시작</span><input type="date" id="sStart"></label>
+            <label class="field"><span>온라인 지원 마감</span><input type="date" id="sEnd"></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>서류 제출 마감</span><input type="date" id="sDocs"></label>
+            <label class="field"><span>어학성적 인정 시작일</span><input type="date" id="sLang"></label>
+          </div>
+          <div class="actions"><button class="btn sm" type="button" id="saveSched">일정 저장</button><span class="muted" id="schedInfo" style="font-size:.84rem"></span></div>
+          <p class="muted" style="font-size:.82rem">마감일은 판정 화면과 리마인더 메일(마감 7일 전·1일 전 오전 9시)에 그대로 쓰입니다.</p>
+        </div>
+      </div>
+
+      <div class="panel stack" style="gap:12px">
+        <div class="actions" style="justify-content:space-between">
+          <div>
+            <h2>① 명단 정리 결과 검수</h2>
+            <p class="muted" style="font-size:.85rem">자격기준 원문을 학점·학기·어학·전공 칸으로 나눈 결과입니다. 노란 행은 확인이 필요합니다. 고친 뒤 체크한 행만 공개됩니다.</p>
+          </div>
+          <div class="actions">
+            <button class="btn ghost sm" type="button" id="checkAll">전체 확인</button>
+            <button class="btn" type="button" id="publish">확인한 대학 공개</button>
+          </div>
+        </div>
+        <div class="tablewrap"><table>
+          <thead><tr><th>확인</th><th>코드</th><th>대학 · 국가</th><th>언어</th><th>인원</th><th>학점 ≥</th><th>이수학기 ≥</th><th>어학 기준 (하나 이상)</th><th>영역별</th><th>전공매칭</th><th>자격기준 원문</th></tr></thead>
+          <tbody id="reviewBody"></tbody>
+        </table></div>
+        <p class="muted" style="font-size:.8rem">어학 기준 입력 형식: <span class="mono">TOEFL 80, IELTS 6.5, TOEIC 750, JLPT N2, HSK 5, DELF B2, DELE B1, Goethe B2</span> (쉼표로 구분, 비우면 어학 기준 없음)</p>
+      </div>
+
+      <div class="grid2">
+        <div class="panel stack" style="gap:10px">
+          <h2>에이전트 작업 기록</h2>
+          <ul class="log" id="log"></ul>
+        </div>
+        <div class="panel stack" style="gap:10px">
+          <h2>저장 구조 (Airtable)</h2>
+          <p class="muted" style="font-size:.85rem" id="storeNote"></p>
+          <ul class="rules" style="gap:8px">
+            <li><span class="i mono">T1</span><span><b>대학</b> · 대학명, 국가, 언어, 선발 인원, 학점·학년·어학 기준, 전공매칭, 자격기준 원문 <span class="muted">(AI 정리 + 관리자 확인)</span></span></li>
+            <li><span class="i mono">T2</span><span><b>학생</b> · 학과, 이수 학기, 학점, 학사경고, 어학성적, 희망 국가, 메일, 알림 동의, 결과 메일·리마인더 보낸 시간 <span class="muted">(학생 입력 + 메일 에이전트)</span></span></li>
+            <li><span class="i mono">T3</span><span><b>판정 결과</b> · 학생, 대학, 결과, 이유, 대안, 판정 시각 <span class="muted">(규칙 판정 + AI 설명)</span></span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    판정 규칙: ① 직전학기 학사경고 없음 ② 대학 요구 학점 이상 ③ 요구 이수 학기 이상 ④ 제시된 어학시험 중 하나 이상 기준 충족(인정 기간 내 응시) ⑤ 전공매칭 필수·권장 대학은 전공 확인.
+    숫자 비교는 규칙으로 하고, 설명과 대안 안내만 자동으로 만듭니다. 선발 점수(어학 환산 등)는 계산하지 않습니다.
+    <span id="sampleNote"><br>현재 대학 목록은 <b>시연용 예시 데이터</b>이며 실제 교환지와 관계없습니다. 국제처의 교환지 리스트를 올리면 교체됩니다.</span>
+  </footer>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

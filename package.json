@@ -1,0 +1,22 @@
+{
+  "name": "exchange-check",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "setup:airtable": "node --env-file-if-exists=.env scripts/setup-airtable.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.1",
+    "xlsx": "^0.18.5",
+    "zod": "^4.6.7"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "private": true
+}
